@@ -58,7 +58,7 @@ We keep your information in two separate forms:
 - Kept only in encrypted storage that only the two researchers [and, if needed, the advisor] can open.
 - **Never uploaded to the internet or any cloud service.**
 - Used only to extract landmark data again if our processing method changes.
-- Deleted by **[31 July 2027]**, or earlier if you choose "No" for statement 5 below or withdraw.
+- Deleted by **[31 July 2027]**, or earlier if you choose "No" for statement 6 below or withdraw.
 - Never shared or published outside the research team unless you agree separately below.
 
 **b) Landmark data (numbers only, no images)**
@@ -79,7 +79,7 @@ You can refuse to take part, stop at any time, or skip any sign, without giving 
 
 You can also withdraw after a session by telling a researcher, contacting us at [phone / email], or filling in Part 2 of this document.
 
-- **If you withdraw before [dataset lock date, planned 14 February 2027]**, we will delete all your videos, your landmark data and your entry in the linking list within [14] days.
+- **If you withdraw before [dataset lock date, planned 23 March 2027]**, we will delete all your videos, your landmark data and your entry in the linking list within [14] days.
 - **If you withdraw after that date**, we will still delete your videos and stop any further use of your data. However, we cannot undo its effect on models already trained or on totals already reported.
 
 ### 7. Questions and complaints
