@@ -67,7 +67,7 @@ Status values: `todo`, `doing`, `blocked`, `review`, `done`.
 | ID | Task | Owner | Reviewer | Depends on | Due | Output | SRS refs | Status |
 |---|---|---|---|---|---|---|---|---|
 | T01 | Ask the advisor: public dataset, ethics approving body, review time, submissions | L | S | — | Dec 17 | Answers: department approves; 1–2 day review; both packages together, end of February | TBD-5, ETH-01 | done |
-| T02 | Check the J4+ CPU architecture and RAM (`adb shell getprop ro.product.cpu.abilist`, `adb shell cat /proc/meminfo`) | L | S | — | Dec 17 | Values recorded in TBD-6 | TBD-6, COM-01, COM-03 | todo |
+| T02 | Check the J4+ CPU architecture and RAM (`adb shell getprop ro.product.cpu.abilist`, `adb shell cat /proc/meminfo`) | L | S | — | Dec 17 | SM-J415F, Android 9 (API 28), **32-bit only (armeabi-v7a)**, 1.8 GB RAM; to record in SRS TBD-6 (v0.3) | TBD-6, COM-01, COM-03 | done |
 | T03 | Record what was run in the earlier J6+ hand-tracking test (app, build type, resolution, model) | L | S | — | Dec 18 | Note in project log | AI-3, R1 | todo |
 | T04 | Set up repositories (`ergaa` Android app, `ergaa-ml` for extraction and training) with README, branch rules and module layout | L | S | — | Dec 18 | Repos ready | REP-01 | todo |
 | T05 | **Public subset:** check the PopSign licence and attribution terms; pick ~30 signs with the VOC-06 criteria (mix of static/moving, one-/two-handed); download only those; assign signers to train/validation/test **by signer** | S | L | — | Dec 19 | Subset list, licence note, split file | VOC-06, DAT-05 | todo |
@@ -208,7 +208,7 @@ The repositories stay the source of truth for code and documents; Drive holds da
 ## 9. Open questions
 
 - Advisor to confirm PopSign as the public dataset (T14).
-- The SRS needs a small revision (v0.3): the public-data phase and its licence/attribution, TBD-5 resolved (department approval), the March recording window, and comparing the from-scratch and fine-tuned EthSL models.
+- The SRS needs a small revision (v0.3): the public-data phase and its licence/attribution, TBD-5 resolved (department approval), TBD-6 resolved (J4+: Android 9, 32-bit armeabi-v7a, 1.8 GB RAM), the March recording window, and comparing the from-scratch and fine-tuned EthSL models.
 - The recording consent form (PR #3) names a dataset lock date of 14 February 2027; it becomes **23 March 2027** (T36).
 
 Resolved on December 15–16, 2026:
