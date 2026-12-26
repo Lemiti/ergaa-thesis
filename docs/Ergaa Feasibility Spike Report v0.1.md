@@ -22,7 +22,7 @@
 | App | Minimal measurement app: CameraX front camera with on-screen preview, `ImageAnalysis` keeping only the latest frame, MediaPipe Tasks `HandLandmarker` 1.4.0, VIDEO mode, CPU, release build. The analyser runs flat out, so the FPS measured is the maximum the phone sustains. |
 | Models | **Full:** Google's `hand_landmarker.task` (float16). **Lite:** the same palm detector with MediaPipe's `hand_landmark_lite.tflite`, packed into a `.task` bundle with the full model's metadata (checksums pinned in the spike repository). |
 | Confidences | 0.5 / 0.5 / 0.5 (detection / presence / tracking) |
-| Scene | A person signing in front of the phone, both hands in view most of the time. Camera distance: **[to fill]**. Lighting: **[to fill]**. |
+| Scene | A person signing in front of the phone, both hands in view most of the time. Camera distance: about 50–80 cm (estimated, not measured). Lighting: mostly daylight (not measured in lux). |
 | Measures | Per frame: image conversion and detection time, hands found. Every ~5 s: app memory (PSS), battery and CPU temperature. First 10 s of each run excluded as warm-up. |
 
 *Deviation from the plan wording:* T07 named Google's Hand Landmarker sample app. A minimal app was used instead, so the spike measures exactly the camera and landmarker setup of the pipeline design (§4.2, §4.4) and logs per-frame timings.
@@ -80,14 +80,14 @@ Memory is measured after warm-up. The first sample, taken before the camera and 
 | S4 | Keep **3 FPS as the Must** (PERF-02). **Drop 5 FPS as the stretch target**; record the measured 3.9 FPS under PERF-02b / TBD-3. | SRS PERF-02b, TBD-3 |
 | S5 | **R1** downgraded from High to Medium: 3 FPS is shown feasible; what remains open is response time (PERF-01, 500 ms), which needs the classifier (T11, T23). | SRS R1 |
 | S6 | Training-data extraction in Python uses the **same `hand_landmarker_lite.task` file** through the MediaPipe Tasks Python API, so training landmarks match the phone's. | Pipeline design §4.4, §5 |
-| S7 | Camera distance for capture and use: **[to fill]**. | SRS §2.4, pipeline design §11 |
+| S7 | Camera distance: hands were tracked reliably (95–99%) at an estimated 50–80 cm. Fix a measured distance (proposed: 60 cm, marked on the floor or table) at the first pipeline-app session (T11) and use it for all capture. | SRS §2.4, pipeline design §11 |
 
 ## 5. Limits and open points
 
 - **Landmark accuracy of the lite model** was not measured: "hand seen" shows only that a hand was found. Its effect will show up as recognition accuracy; if it is clearly worse, compare against the full model at about 3 FPS (T09/T12).
 - **One-handed signs are slower** than two-handed ones: about 320 ms per frame (3.1 FPS) instead of about 240 ms (4 FPS), because the palm detector keeps searching for the second hand. That is just above the 3 FPS Must. If the PopSign or EthSL vocabulary is mostly one-handed, consider a pipeline that stops searching once one hand has been tracked for the whole countdown.
 - **Worst frames:** 5% of frames take over 448 ms. Over a 3-second window that still gives about 11–12 frames; the sequence length N = 16 (pipeline design §6.3) is reached by resampling.
-- **Conditions:** one signer, indoor, USB connected (adds some heat). PERF-01 (500 ms response) and the countdown warm-up were not measured here (T23).
+- **Conditions:** one signer, mostly daylight, USB connected (adds some heat). Distance and light level were estimated, not measured; the SRS asks for at least 300 lux, so measure light (a phone lux-meter app is enough) in later sessions. PERF-01 (500 ms response) and the countdown warm-up were not measured here (T23).
 - **Not tried:** GPU delegate, thread settings, a custom detector that skips the palm search. Not needed for the Must target.
 
 ## Revision history
