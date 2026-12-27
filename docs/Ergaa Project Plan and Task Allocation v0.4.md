@@ -1,6 +1,6 @@
 # Ergaa: Project Plan and Task Allocation
 
-**Document ID:** ERGAA-PLAN-001 · **Version:** 0.3 (draft for team review) · **Date:** December 16, 2026
+**Document ID:** ERGAA-PLAN-001 · **Version:** 0.4 (draft for team review) · **Date:** December 27, 2026
 
 **Team:** Lemi Negeso (**L**), Solomon Hizkiel (**S**) · **Advisor:** Dr. Bisrat Derebssa Dufera
 
@@ -18,7 +18,7 @@ This plan covers what must be done from now until the defence, in what order, an
 | P2 | Ethics approval comes from the **department**. The recording-study and usability-study packages are **submitted together around the end of February**; review takes 1–2 days. | No participant is recorded before early March. January–February go into the full app on the public-data model, so March only swaps in EthSL data. |
 | P3 | SDS follows **IEEE 1016-2009**, tailored to the viewpoints that matter for this app. | One design document; traceable to SRS IDs. |
 | P4 | Model training and analysis may use **Google Colab or Kaggle**; for participant data, **only Tier 2 derived data** (§5). | Landmark extraction from participant video runs on a team laptop, never in the cloud. |
-| P5 | **Advisor guidance: build the full pipeline first on a free public dataset, then adapt it to EthSL once the pipeline works.** Public dataset: a ~30-sign subset of **PopSign ASL v1.0** (smartphone front-camera recordings, CC BY 4.0), pending the advisor's confirmation. | The pipeline must work end to end on the J4+ by **January 4**. EthSL vocabulary is validated in January; EthSL recording follows ethics approval in **March**; the EthSL model is a retrain of the same pipeline. |
+| P5 | **Advisor guidance: build the full pipeline first on a free public dataset, then adapt it to EthSL once the pipeline works.** Public dataset: a ~30-sign subset of **PopSign ASL v1.0** (smartphone front-camera recordings, CC BY 4.0), pending the advisor's confirmation. **Start with 10 signs through the whole pipeline, then widen to 30.** Download and extraction run on Kaggle (the archives are about 4 GB per sign, too large for our laptops). | The pipeline must work end to end on the J4+ by **January 4**. EthSL vocabulary is validated in January; EthSL recording follows ethics approval in **March**; the EthSL model is a retrain of the same pipeline. |
 
 ## 2. Roles
 
@@ -68,21 +68,21 @@ Status values: `todo`, `doing`, `blocked`, `review`, `done`.
 |---|---|---|---|---|---|---|---|---|
 | T01 | Ask the advisor: public dataset, ethics approving body, review time, submissions | L | S | — | Dec 17 | Answers: department approves; 1–2 day review; both packages together, end of February | TBD-5, ETH-01 | done |
 | T02 | Check the J4+ CPU architecture and RAM (`adb shell getprop ro.product.cpu.abilist`, `adb shell cat /proc/meminfo`) | L | S | — | Dec 17 | SM-J415F, Android 9 (API 28), **32-bit only (armeabi-v7a)**, 1.8 GB RAM; to record in SRS TBD-6 (v0.3) | TBD-6, COM-01, COM-03 | done |
-| T03 | Record what was run in the earlier J6+ hand-tracking test (app, build type, resolution, model) | L | S | — | Dec 18 | Note in project log | AI-3, R1 | todo |
-| T04 | Set up repositories (`ergaa` Android app, `ergaa-ml` for extraction and training) with README, branch rules and module layout | L | S | — | Dec 18 | Repos ready | REP-01 | todo |
-| T05 | **Public subset:** check the PopSign licence and attribution terms; pick ~30 signs with the VOC-06 criteria (mix of static/moving, one-/two-handed); download only those; assign signers to train/validation/test **by signer** | S | L | — | Dec 19 | Subset list, licence note, split file | VOC-06, DAT-05 | todo |
-| T06 | **Pipeline design v1** (short): capture window, frame sampling to the analysed rate, landmark normalisation, sequence length, missing-hand policy, feature specification shared by Python and Kotlin, file formats | L | S | — | Dec 19 | `docs/Ergaa Pipeline Design v0.1.md` (PR #4) | DAT-04, DAT-09, REC-07, PERF-02 | review |
+| T03 | Record what was run in the earlier J6+ hand-tracking test (app, build type, resolution, model) | L | S | — | Dec 31 | Note in project log | AI-3, R1 | todo |
+| T04 | Set up repositories (`ergaa-android` app, `ergaa-ml` for extraction and training) with README, branch rules and module layout. The name `ergaa` is already used by the landing page | L | S | — | Dec 28 | Repos ready | REP-01 | doing |
+| T05 | **Public subset:** check the PopSign licence and attribution terms; confirm the first 10 signs and pick 20 more with the VOC-06 criteria (mix of static/moving, one-/two-handed). Use PopSign's own split, which is already by signer (31 train / 8 validation / 8 test); avoid signs with few test signers (for example `dog`: one) | S | L | — | Dec 28 | `signs.json` in `ergaa-ml`, licence note | VOC-06, DAT-05 | doing |
+| T06 | **Pipeline design v1** (short): capture window, frame sampling to the analysed rate, landmark normalisation, sequence length, missing-hand policy, feature specification shared by Python and Kotlin, file formats | L | S | — | Dec 19 | `docs/Ergaa Pipeline Design v0.2.md` (PR #4) | DAT-04, DAT-09, REC-07, PERF-02 | review |
 | T07 | **Feasibility spike:** Google's official Hand Landmarker Android sample as a release build on the J4+, VIDEO mode, 2–3 input resolutions; log analysed FPS, per-frame latency, memory and temperature over 15 minutes | L | S | T02 | Dec 22 | `docs/Ergaa Feasibility Spike Report v0.1.md` (PR #5): 3.9 FPS sustained (lite model, 2 hands, 640×480) | R1, PERF-02, PERF-05, TBD-3 | review |
-| T08 | **Extraction script:** video → frames at the analysed rate → MediaPipe Hand Landmarker (same `.task` model file and settings as the app) → normalised arrays + quality flags; run on the PopSign subset locally | S | L | T05, T06 | Dec 24 | `extract.py`, tests, extracted subset | DAT-04, DAT-07, DAT-09 | todo |
-| T09 | **Baseline training** on Colab/Kaggle: MLP first, then a small sequence model (1D-CNN or GRU) if moving signs need it; evaluate on held-out signers; choose a decline threshold on validation signers; log every run | L | S | T08 | Dec 29 | Training notebook, results table | ACC-01–ACC-04 | todo |
-| T10 | Export the model to LiteRT; port the feature code to Kotlin (`:core-recognition`) with unit tests against the Python fixtures (pipeline design §6.4); check accuracy after export | L | S | T09 | Dec 30 | `.tflite`, Kotlin feature code + tests, export note | REP-01, ACC-06 | todo |
+| T08 | **Extraction:** video → frames at the analysed rate → MediaPipe Hand Landmarker (same lite `.task` file and settings as the app) → raw landmark arrays + quality flags; run **on Kaggle**, one sign at a time, videos deleted immediately. First run the trial cell and report frames with a hand at 3, 4 and 15 FPS (R5, §8) | S | L | T05, T06 | Dec 29 (10 signs), Dec 31 (30 signs) | `extract.py`, tests, Kaggle notebook, extracted subset | DAT-04, DAT-07, DAT-09 | doing |
+| T09 | **Baseline training** on Colab/Kaggle: MLP first, then a small sequence model (1D-CNN or GRU) if moving signs need it; evaluate on held-out signers; choose a decline threshold on validation signers; log every run | L | S | T08 | Dec 30 (10 signs), Jan 1 (30 signs) | Training notebook, results table | ACC-01–ACC-04 | todo |
+| T10 | Export the model to LiteRT; port the feature code to Kotlin (`:core-recognition`) with unit tests against the Python fixtures (pipeline design §6.4); check accuracy after export | L | S | T09 | Jan 1 | `.tflite`, Kotlin feature code + tests, export note | REP-01, ACC-06 | todo |
 | T11 | **Pipeline app on the J4+:** CameraX → capture window → Hand Landmarker (VIDEO mode) → model → result or decline; hidden evaluation mode that feeds stored clips through the same pipeline | L | S | T07, T10 | Jan 3 | Working build | REC, RES, APP-08 | todo |
 | T12 | **Parity check:** a few golden clips through the Python extractor + model and through the Android pipeline give the same features and predictions within tolerance | L | S | T08, T11 | Jan 4 | Parity test passing | ACC-06, REP-01 | todo |
-| T13 | App screens in the emulator: navigation, dictionary loader, phrase search, video player, limits-of-use notice, signer-facing messages that don't rely on reading | S | L | T04 | Jan 4 | Screens working with dummy data | APP, LKP, RES, USE-06 | todo |
-| T14 | Email the advisor the PopSign choice for confirmation (if not already confirmed in person) | L | S | T05 | Dec 19 | Confirmation | — | todo |
-| T15 | Contact the proficient-signer validator; confirm time commitment (January validation, March videos) in writing | S | L | — | Dec 24 | Written confirmation | R3, VOC-02 | todo |
+| T13 | App screens in the emulator: navigation, dictionary loader, phrase search, video player, limits-of-use notice, signer-facing messages that don't rely on reading | S | L | T04 | Jan 16 | Screens working with dummy data | APP, LKP, RES, USE-06 | todo |
+| T14 | Email the advisor the PopSign choice for confirmation (if not already confirmed in person) | L | S | T05 | Dec 28 | Confirmation | — | todo |
+| T15 | Contact the proficient-signer validator; confirm time commitment (January validation, March videos) in writing | S | L | — | Dec 28 | Written confirmation | R3, VOC-02 | todo |
 | T16 | Build an interest list of possible signers (target 5–6 adults); explain the study is planned for March; keep contacts apart from all project files | S | L | — | Dec 31 | Interest list (restricted) | R2, A2, DAT-08 | todo |
-| T17 | EthSL vocabulary shortlist: ~40 candidates scored against VOC-06 | S | L | — | Dec 31 | Shortlist table | VOC-06, TBD-2 | todo |
+| T17 | EthSL vocabulary shortlist: ~40 candidates scored against VOC-06, using the AAU Dictionary of EthSL (`ethsld.aau.edu.et/dictionary`, about 3,100 terms) to find candidate signs and their Amharic terms. It is a reference only: the validator still confirms every entry (T18) | S | L | — | Jan 9 | Shortlist table | VOC-06, TBD-2 | todo |
 
 ### Phase 2: EthSL preparation and full app on the public model (Jan 5 – Feb 28) → M2
 
@@ -101,6 +101,7 @@ Status values: `todo`, `doing`, `blocked`, `review`, `done`.
 | T28 | Signer recruitment: confirm 5–6 adults (so ≥ 4 complete both sessions) and book March dates; no recording before approval | S | L | T16 | Feb 26 | Session calendar (restricted) | R2, A2, DAT-08 | todo |
 | T29 | Designate the final-test signer (preferably the last recorded) and write the split down | S | L | T28 | Feb 28 | Split record | DAT-05 | todo |
 | T30 | Draft thesis chapters that are already known: introduction, literature review, public-data pipeline and results | Both | — | T12 | Feb 28 | Draft chapters | — | todo |
+| T50 | Ask the AAU EthSL dictionary team, through the advisor, for written permission to use selected demonstration videos inside the app, offline. Until it is granted, no dictionary video is copied into the app, the dataset or Drive | L | S | T17 | Jan 16 | Written answer | TBD-8, ETH-02, LKP | todo |
 
 ### Phase 3: EthSL recording (Mar 1 – Mar 21) → M3
 
@@ -109,7 +110,7 @@ Status values: `todo`, `doing`, `blocked`, `review`, `done`.
 | T31 | Recording session 1 for each signer: consent signed, ≥ 5 takes per sign + ~10 negatives | S | L | Approval, T19, T20, T28 | Mar 10 | Raw takes, session logs | DAT-08, ETH-01 | todo |
 | T32 | Recording session 2 on a different day: ≥ 5 more takes per sign + ~10 negatives; final-test signer recorded last | S | L | T31 | Mar 21 | Raw takes, session logs | DAT-05, DAT-08 | todo |
 | T33 | After each session: copy raw video off the phone **by cable** to the encrypted archive, run extraction, update the inventory, delete the copy from the phone | S | L | T08, each session | rolling | Tier 1 archive, Tier 2 files, inventory | DAT-04, DAT-06, DAT-10 | todo |
-| T34 | Record or collect the demonstration videos with signed permission; validator reviews each | S | L | Approval, T26 | Mar 21 | Video set + permission records | LKP, VOC-02, TBD-8 | todo |
+| T34 | Record the demonstration videos with signed permission, or use AAU dictionary videos if T50 is granted; validator reviews each | S | L | Approval, T26 | Mar 21 | Video set + permission records | LKP, VOC-02, TBD-8 | todo |
 | T35 | Find out whether approved Amharic audio can be obtained; record if yes | S | L | T18 | Mar 21 | Decision + files | AUD-01, TBD-7 | todo |
 
 ### Phase 4: EthSL model and MVP (Mar 22 – Apr 11) → M4
@@ -145,7 +146,7 @@ Status values: `todo`, `doing`, `blocked`, `review`, `done`.
 
 **Public dataset (PopSign subset).** It contains no participants of ours, so it can be used freely on Colab, Kaggle and Drive, within its licence: credit the dataset in the thesis and in any notebook, and don't republish the videos. Keep the licence note from T05 in the repository.
 
-**Where Colab/Kaggle help:** training and evaluation runs (many signers, many settings), the sequence model, plots and confusion matrices, and reproducible notebooks you can show in the thesis. Kaggle notebooks keep a saved version of every run, which supports REP-01. With 8 GB laptops, the default is: extract landmarks locally, train and evaluate on Colab/Kaggle.
+**Where Colab/Kaggle help:** training and evaluation runs (many signers, many settings), the sequence model, plots and confusion matrices, and reproducible notebooks you can show in the thesis. Kaggle notebooks keep a saved version of every run, which supports REP-01. For PopSign, download and extraction also run on Kaggle. **EthSL video is different: it is extracted only on a team laptop** (rule 1 below).
 
 **Rules for EthSL participant data (from DAT-10, PRV-04 and the consent form):**
 
@@ -194,12 +195,16 @@ The repositories stay the source of truth for code and documents; Drive holds da
 
 ## 8. Critical path and fallback
 
-**Critical path, Phase 1:** T05 + T06 → T08 → T09 → T10 → T11 → T12 (M1, Jan 4). T07 (spike) feeds T11 and must not slip past Dec 22.
+**Status on December 27:** T01 and T02 are done; T06 and T07 are written and merged (PR #4, #5), but Solomon's review is not recorded, so they stay in `review`. T04, T05, T08, T14 and T15 passed their first due dates and have new ones above. The pipeline is about 4–5 days late; January 4 stays the target, with 10 signs as the minimum.
+
+**Critical path, Phase 1:** T05 + T06 → T08 → T09 → T10 → T11 → T12 (M1, Jan 4). T07 (spike) feeds T11.
 **Critical path, EthSL:** T25 + T26 → T27 (Feb 26) → *approval* (~Mar 1) → T31 → T32 → T33 → T36 → T37 → T39 → T40 → thesis. The capture tool (T19) and dry run (T20) must be done in January so recording can start the day approval arrives.
 
 | If … | then … |
 |---|---|
 | The J4+ cannot reach 3 analysed FPS (T07) | Tell the advisor immediately; try lower input resolution and VIDEO-mode tracking; consider fewer, more static signs (VOC-06). |
+| **R5 (new): signs are too quick for 3–4 FPS.** In the first PopSign clips checked (7 clips, 3 signs), hands were in view for well under a second: mostly 1–3 frames with a hand at 3–4 FPS, against 6–10 at 15 FPS in the `dog` clips | Measure it on all 10 signs in the T08 trial and compare accuracy at 3, 4 and 15 FPS in T09. If low rate costs too much: prefer signs with a held handshape, ask the signer to hold the sign, and test a one-hand mode (5.6 FPS measured with the full model). Tell the advisor with the numbers. |
+| There is no 10-sign result by Dec 30 | Finish M1 with 10 signs and add the other 20 afterwards. |
 | The pipeline isn't working end to end by Jan 4 | The target stays January 4, but a slip is now recoverable: keep validation and recruitment going, and finish the pipeline before the capture tool (T19). The firm limit is that capture tool and extraction must work before March recording. |
 | Approval or signers slip, so EthSL recording runs past Mar 21 | Every week of delay moves M3 and M4 by a week; the buffer is the early thesis drafting (T30). If recording can't finish by early April, report the PopSign results in full plus an EthSL pilot with the signers recorded, and state the limitation; agree this with the advisor before it happens. |
 | Fewer than 4 signers complete both sessions | Report LOSO on the signers you have and state the limitation (A2); do not mix signers across train and test. |
@@ -209,7 +214,7 @@ The repositories stay the source of truth for code and documents; Drive holds da
 
 - Advisor to confirm PopSign as the public dataset (T14).
 - The SRS needs a small revision (v0.3): the public-data phase and its licence/attribution, TBD-5 resolved (department approval), TBD-6 resolved (J4+: Android 9, 32-bit armeabi-v7a, 1.8 GB RAM), the March recording window, and comparing the from-scratch and fine-tuned EthSL models.
-- The recording consent form (PR #3) names a dataset lock date of 14 February 2027; it becomes **23 March 2027** (T36).
+- AAU dictionary videos: the site shows a copyright line and no reuse terms, so permission is needed (T50).
 
 Resolved on December 15–16, 2026:
 
@@ -226,3 +231,4 @@ Resolved on December 15–16, 2026:
 - **0.1 (December 15, 2026):** first plan after SRS v0.2 and the stack decision (P1). Roles set so that Solomon (iPhone, existing EthSL contacts) leads data gathering and builds the camera-free parts of the app, and Lemi owns everything that runs on the Android reference device. Added equipment, shared Drive rules and a light build setup for 8 GB laptops.
 - **0.2 (December 16, 2026):** advisor guidance (P5): pipeline first on a public dataset (PopSign subset), working on the J4+ by January 4; EthSL vocabulary and recording in January; EthSL model as a retrain. Tasks renumbered T01–T44 and milestones reset to M1–M6.
 - **0.3 (December 16, 2026):** advisor's answers on ethics (P2): department approval, 1–2 day review, both packages submitted together at the end of February. EthSL recording moves to March; January–February finish the app on the PopSign model and prepare EthSL. Tasks T18–T49 re-planned; milestones M2–M5 moved.
+- **0.4 (December 27, 2026):** status review. PopSign extraction moves to Kaggle, 10 signs first and then 30; late Phase 1 tasks re-dated; T13 and T17 moved to January because they don't block M1. New: risk R5 (quick signs at 3–4 FPS), the AAU EthSL dictionary as a vocabulary reference, and T50 (permission for its videos). The consent form's lock date was corrected in PR #3.
