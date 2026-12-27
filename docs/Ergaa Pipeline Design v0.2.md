@@ -36,7 +36,7 @@ This document fixes how a sign goes from the camera to a result, and how trainin
 | Frames with one hand tracked (the palm detector keeps looking for the second) | 3.1 |
 
 - **One-handed signs run at about 3 FPS, two-handed at about 4.** Results are therefore reported at both 3 and 4 FPS; a single figure at 4 FPS would flatter one-handed signs.
-- **Quick signs are a risk (plan R5).** In the first PopSign clips checked (7 clips, 3 signs), hands were in view for well under a second: mostly 1–3 frames with a hand at 3–4 FPS. The four `dog` clips measured at both rates had 1–2 such frames at 3–4 FPS and 6–10 at 15 FPS. Each clip is also extracted at 15 FPS so the accuracy cost can be measured (T09).
+- **Quick signs lose some accuracy, but not much (plan R5).** On the first 15 PopSign signs, a clip has a median of 2–3 frames with a hand at 3 FPS, 3–5 at 4 FPS and 12–17 at 15 FPS. A first test model (MLP, 10 signs, 8 validation signers, mean of 3 runs) scored 74% at 3 FPS, 77% at 4 FPS and 80% at 15 FPS. T09 repeats this with the proper training code.
 
 ## 4. On-device pipeline
 
@@ -89,6 +89,7 @@ video ─► frame sampler (rate r ± jitter) ─► Hand Landmarker (same .task
 ```
 
 - **Sampler:** decodes the video and keeps frames at the analysed rate `r_a` = 4 FPS. Each training clip is sampled 3 times with a random rate in 3–5 FPS and a random start offset; this teaches the model to tolerate the phone's frame rate varying. Validation and test clips are sampled at exactly 3 and 4 FPS with no jitter. Every clip is also sampled once at 15 FPS, for comparison only; those samples are never used for reported phone results.
+- **One hand only:** PopSign signers hold the phone in one hand, so even signs that normally use two hands are signed with one. Only 2% of samples at 15 FPS show both hands. PopSign therefore says nothing about two-handed signs; the second slot is tested on EthSL, first in the dry run (T20).
 - **Image shape:** PopSign video is 1080×1920 (9:16). Frames are fitted into 480×640 with black borders, so the detector and the coordinates see the same image shape as on the phone.
 - **Window:** for EthSL recordings, the window is exactly the app's window T (the capture tool records only that window). For PopSign clips, the whole clip is the window; clips longer than T + 1 s are trimmed to the T-second stretch with most hand frames, and the difference is noted in the thesis.
 - **Landmarker:** the Python MediaPipe Tasks API, same model file, `VIDEO` mode, same confidence settings, timestamps from the sampled frames.
@@ -133,7 +134,7 @@ Feature code is written once in Python (`ergaa-ml/features.py`) and ported to Ko
 
 Applied in this order (REC-04, REC-05, REC-10):
 
-1. **No hand:** if the dominant hand is present in fewer than 3 analysed frames → "no hand" message with framing guidance (RES-02, USE-06). The earlier rule, 50% of the window, would reject correct signs, because hands are down for much of the window. The value 3 is provisional until T09.
+1. **No hand:** if no hand was detected in any analysed frame → "no hand" message with framing guidance (RES-02, USE-06). Earlier drafts required a hand in 50% of the window, then in 3 frames. In the first test model, samples with 1–2 hand frames scored the same as the others at 3 FPS (74%), and the 3-frame rule would have rejected more than half of the vocabulary samples. Unsure results are left to rule 4.
 2. **Too few frames:** if fewer than `⌈0.6 × r_min × T⌉` frames were analysed (`r_min` = 3 FPS) → "please sign again" (the phone was too slow for a reliable result; logged for PERF-02).
 3. **Other:** if the predicted class is the *other* class (§8) → decline.
 4. **Low confidence:** if the top probability is below the threshold θ → decline. θ is chosen on validation signers only and frozen in writing before the final run (ACC-03, TBD-1).
@@ -181,7 +182,7 @@ Dominant/non-dominant slots are assigned in the feature step, not stored, so the
 
 ### 10.3 Dataset manifest
 
-`manifest.csv`, one row per sample: `sample_id, source, signer_id, sign_id, take, session, split, rate_fps, n_frames, hand_frames, both_frames, quality_flag, npz_sha256`. Quality flags: `ok`, `few_frames`, `hand_missing` (no hand at all), `few_hand_frames` (fewer than 3), `two_hands_expected_one_seen` (DAT-04: flagged samples are kept and reported, never silently dropped). The dataset version is the SHA-256 of the manifest (DAT-07).
+`manifest.csv`, one row per sample: `sample_id, source, signer_id, sign_id, take, session, split, rate_fps, n_frames, hand_frames, both_frames, quality_flag, npz_sha256`. Quality flags: `ok`, `few_frames`, `hand_missing` (no hand at all), `few_hand_frames` (fewer than 3; for reporting only, training keeps these samples), `two_hands_expected_one_seen` (DAT-04: flagged samples are kept and reported, never silently dropped). The dataset version is the SHA-256 of the manifest (DAT-07).
 
 ### 10.4 Folder layout
 
@@ -200,7 +201,7 @@ ergaa-data/                       (local; Drive mirror holds Tier 2 only)
 | Analysed rate `r_a` | 4 FPS expected, 3 FPS minimum | Spike (T07), done | TBD-3, §3 |
 | Analysis resolution | 640×480 | Spike (T07), done | §4.2 |
 | Landmarker confidences | 0.5 each | Dry run (T20) | §4.4 |
-| Minimum frames with a hand | 3 | First PopSign training (T09) | §7 |
+| Minimum frames with a hand | 1 | First test model; confirm in T09 | §7 |
 | Capture window T | ~3 s (PopSign phase) | Vocabulary validation (T18) | TBD-10 |
 | Camera distance | 60 cm proposed | First pipeline-app session (T11) | SRS §2.4 |
 | Sequence length N | 16 | Revisit if `r_a` ≥ 6 FPS | §6.3 |
