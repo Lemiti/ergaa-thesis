@@ -1,12 +1,12 @@
 # Ergaa: Recognition Pipeline Design
 
-**Document ID:** ERGAA-PIPE-001 · **Version:** 0.1 (draft for team review) · **Date:** December 16, 2026
+**Document ID:** ERGAA-PIPE-001 · **Version:** 0.2 (draft for team review) · **Date:** December 27, 2026
 
 **Authors:** Lemi Negeso, Solomon Hizkiel · **Plan task:** T06
 
-**Inputs:** Ergaa SRS v0.2, Project Plan v0.3 (decisions P1–P5), feasibility measurements of the reference device (T02).
+**Inputs:** Ergaa SRS v0.2, Project Plan v0.4 (decisions P1–P5), reference device check (T02), feasibility spike report v0.1 (T07).
 
-This document fixes how a sign goes from the camera to a result, and how training data is prepared so that it matches. It is the contract between the Android app (Lemi) and the extraction and training code (Solomon, Lemi). Values marked **[after spike]** are set from the feasibility spike (T07) and recorded in §10.
+This document fixes how a sign goes from the camera to a result, and how training data is prepared so that it matches. It is the contract between the Android app (Lemi) and the extraction and training code (Solomon, Lemi). Values measured in the feasibility spike (T07) are marked **[spike]**; what is still open is in §11.
 
 ---
 
@@ -21,20 +21,22 @@ This document fixes how a sign goes from the camera to a result, and how trainin
 
 | Item | Value (T02) | Design consequence |
 |---|---|---|
-| Phone | Samsung Galaxy J4+ (SM-J415F), Android 9 (API 28) | `minSdk 28` is possible; keep `minSdk 24` if other phones matter (COM-01 says Android 9+) |
+| Phone | Samsung Galaxy J4+ (SM-J415F), Android 9 (API 28) | `minSdk 28`, which MediaPipe tasks-vision 1.4.0 requires (COM-01 says Android 9+) |
 | CPU type | **32-bit only** (`armeabi-v7a`) | Release build with `abiFilters "armeabi-v7a"` for the J4+. MediaPipe Tasks and LiteRT both ship 32-bit libraries. Expect slower inference than on 64-bit phones. |
 | RAM | 1.8 GB total | App memory target under ~250 MB; no frame buffers kept beyond the current one; video only in researcher capture mode |
 
 ## 3. Frame rate target
 
-**3 FPS stays the Must requirement (PERF-02); 5 FPS becomes the stretch target (PERF-02b), confirmed or dropped after the spike.**
+**3 FPS stays the Must (PERF-02). The expected rate is about 4 FPS. The 5 FPS stretch target is dropped [spike].**
 
-- *Why not make 5 FPS the Must now:* 3 FPS was agreed with the advisor (SRS D4), and the only measurement so far is 1–3 FPS on a J6+ in an unoptimised test, with the J4+ now known to be 32-bit only. Promising 5 FPS before measuring would put the MVP acceptance at risk.
-- *Why 5 FPS is worth aiming for:* a 3-second sign gives about 9 analysed frames at 3 FPS but 15 at 5 FPS. Moving signs, and signs that differ in movement, are recognised better with more frames, and the vocabulary could then include more moving signs (VOC-06 (b) excludes some only because of low frame rates).
-- *What the design does to make 5 FPS possible:* VIDEO-mode tracking (palm detection runs only when tracking is lost), low analysis resolution, tracking warmed up during the countdown (§4.3), no work per frame except landmark detection, and the classifier run once at the end of the window.
-- *Decision rule after the spike (T07):* if the J4+ sustains ≥ 5 FPS over 15 minutes at a usable resolution, record 5 FPS as the PERF-02b target in TBD-3 and prepare training data at that rate; otherwise use the best sustained rate ≥ 3 FPS.
+| Measured on the J4+ (lite model, two hands allowed, 640×480, 15 minutes) | FPS |
+|---|---|
+| Overall | 3.9 |
+| Frames with two hands tracked | 4.2 |
+| Frames with one hand tracked (the palm detector keeps looking for the second) | 3.1 |
 
-The per-frame budget is about 330 ms at 3 FPS and 200 ms at 5 FPS, including image conversion.
+- **One-handed signs run at about 3 FPS, two-handed at about 4.** Results are therefore reported at both 3 and 4 FPS; a single figure at 4 FPS would flatter one-handed signs.
+- **Quick signs are a risk (plan R5).** In the first PopSign clips checked (7 clips, 3 signs), hands were in view for well under a second: mostly 1–3 frames with a hand at 3–4 FPS. The four `dog` clips measured at both rates had 1–2 such frames at 3–4 FPS and 6–10 at 15 FPS. Each clip is also extracted at 15 FPS so the accuracy cost can be measured (T09).
 
 ## 4. On-device pipeline
 
@@ -53,7 +55,7 @@ tap ─► countdown (3 s) ─► capture window T ─► result or decline
 ### 4.2 Camera
 
 - CameraX `ImageAnalysis`, **front camera** (COM-05), backpressure `STRATEGY_KEEP_ONLY_LATEST`, output format RGBA_8888.
-- Analysis resolution **[after spike]**: the spike tests 320×240, 480×360 and 640×480 and picks the highest that sustains the target rate.
+- Analysis resolution **640×480** (4:3), which is 480×640 once upright **[spike]**. 320×240 was not faster to detect and found hands less often.
 - Frames are rotated to upright before detection. The front-camera image is **not** mirrored for detection; the preview shown to the signer is mirrored, as people expect.
 - Each analysed frame keeps its camera timestamp in milliseconds.
 
@@ -68,11 +70,11 @@ tap ─► countdown (3 s) ─► capture window T ─► result or decline
 
 | Setting | Value |
 |---|---|
-| Task | MediaPipe Tasks `HandLandmarker`, model file `hand_landmarker.task` (version and SHA-256 pinned in the repository, the same file used in Python) |
+| Task | MediaPipe Tasks `HandLandmarker`, model file `hand_landmarker_lite.task` (Google's palm detector with the lite landmark model; SHA-256 `7c1564ca…c4017`, built and checked by `scripts/fetch_model.sh`, the same file used in Python) **[spike]** |
 | Running mode | `VIDEO` (synchronous `detectForVideo` on the analysis thread, with increasing timestamps) |
 | Delegate | CPU |
 | `numHands` | 2 |
-| `minHandDetectionConfidence` / `minHandPresenceConfidence` / `minTrackingConfidence` | 0.5 / 0.5 / 0.5 **[after spike]** |
+| `minHandDetectionConfidence` / `minHandPresenceConfidence` / `minTrackingConfidence` | 0.5 / 0.5 / 0.5 **[spike]** |
 
 For each analysed frame, the buffer stores: timestamp, and for each detected hand its 21 image landmarks `(x, y, z)`, its handedness label and score. World landmarks are not used.
 
@@ -86,8 +88,9 @@ When the window closes, the app builds features from the buffer (§6), runs the 
 video ─► frame sampler (rate r ± jitter) ─► Hand Landmarker (same .task, VIDEO mode, same settings) ─► raw landmark file (Tier 2) ─► features (§6) ─► training
 ```
 
-- **Sampler:** decodes the video and keeps frames at the analysed rate `r_a` **[after spike]**. During training-set preparation, each clip is sampled several times with a random rate in `[r_a − 1, r_a + 1]` FPS and a random start offset; this teaches the model to tolerate the phone's frame rate varying. Validation and test sets use exactly `r_a` with no jitter.
-- **Window:** for EthSL recordings, the window is exactly the app's window T (the capture tool records only that window). For PopSign clips, the whole clip is the window; clips longer than T + 1 s are trimmed around the detected hand activity, and the difference is noted in the thesis.
+- **Sampler:** decodes the video and keeps frames at the analysed rate `r_a` = 4 FPS. Each training clip is sampled 3 times with a random rate in 3–5 FPS and a random start offset; this teaches the model to tolerate the phone's frame rate varying. Validation and test clips are sampled at exactly 3 and 4 FPS with no jitter. Every clip is also sampled once at 15 FPS, for comparison only; those samples are never used for reported phone results.
+- **Image shape:** PopSign video is 1080×1920 (9:16). Frames are fitted into 480×640 with black borders, so the detector and the coordinates see the same image shape as on the phone.
+- **Window:** for EthSL recordings, the window is exactly the app's window T (the capture tool records only that window). For PopSign clips, the whole clip is the window; clips longer than T + 1 s are trimmed to the T-second stretch with most hand frames, and the difference is noted in the thesis.
 - **Landmarker:** the Python MediaPipe Tasks API, same model file, `VIDEO` mode, same confidence settings, timestamps from the sampled frames.
 - **Mirroring augmentation:** each training sample is also used mirrored (x → 1 − x, hand slots swapped), so left-hand-dominant signers are covered (REC-11). Mirroring is applied to the stored landmarks, not the video.
 
@@ -95,25 +98,32 @@ video ─► frame sampler (rate r ± jitter) ─► Hand Landmarker (same .task
 
 Computed identically in Kotlin and Python from the raw landmark buffer.
 
+**Before anything else:**
+
+1. **Equal scale.** MediaPipe divides `x` by image width and `y` by height, so on a 480×640 image the two are not in the same unit and a hand changes shape as it turns. Multiply `y` by `H / W` (640 / 480); `z` is already in roughly the scale of `x`.
+2. **Active span.** Signers start and finish with their hands down. Keep only the frames from the first to the last one with a hand; "window" in §6.1–6.3 means this span. Raw files keep all frames, so the rule can change without extracting again.
+
 ### 6.1 Hand slots
 
-Each frame has two slots, **dominant** and **non-dominant**. The dominant slot holds the hand that is present in more frames of the window; if both are equally present, the one that moves more. Using dominance instead of MediaPipe's left/right label avoids errors from handedness flips and makes left- and right-handed signers look alike after mirroring.
+Each frame has two slots, **dominant** and **non-dominant**. The dominant slot holds the hand that is present in more frames of the window; if both are equally present, the one whose wrist travels further. Using dominance instead of MediaPipe's left/right label avoids errors from handedness flips and makes left- and right-handed signers look alike after mirroring.
+
+MediaPipe's hand order can also change between frames, so hands are linked first: start at the first frame with both hands, then go forwards and backwards, giving each wrist to the nearest last known position. If no frame has both hands, everything is one hand.
 
 ### 6.2 Per-frame vector (per slot, 67 values; 134 per frame)
 
 | Part | Values | Computation |
 |---|---|---|
-| Hand shape | 63 | The 21 landmarks minus the wrist landmark, divided by the hand size `s` (distance from wrist to middle-finger base, landmark 0 to 9). `z` is scaled the same way. |
-| Hand position | 3 | Wrist `(x, y)` minus the window's reference point, divided by the window's median hand size `S`; plus `log(s / S)` as a coarse depth cue. The reference point is the mean wrist position of the dominant hand over the window. |
+| Hand shape | 63 | The 21 landmarks minus the wrist landmark, divided by the hand size `s` (3D distance from wrist to middle-finger base, landmark 0 to 9). `z` is scaled the same way. |
+| Hand position | 3 | Wrist `(x, y)` minus the window's reference point, divided by the window's median hand size `S` (over both hands); plus `log(s / S)` as a coarse depth cue. The reference point is the mean wrist position of the dominant hand over the window. |
 | Presence | 1 | 1 if the hand was detected in this frame, else 0 (and the other 66 values are 0). |
 
 This keeps hand shape independent of distance to the camera, and keeps movement (the trajectory relative to where the sign started) without depending on where the signer stands in the frame.
 
 ### 6.3 Fixed-length sequence
 
-The frames in the window are resampled in time to **N = 16** steps evenly spread over the window: each step takes the linear interpolation of the two nearest analysed frames, per slot, only between frames where that hand is present. If a hand is absent on both sides of a step, the step gets zeros and presence 0. Model input: a `16 × 134` array.
+The frames in the window are resampled in time to **N = 16** steps evenly spread over the window: each step takes the linear interpolation of the two nearest analysed frames, per slot, only between frames where that hand is present. If a hand is present on only one side, that frame's values are held. A step that falls exactly on a frame uses only that frame. If a hand is absent on both sides of a step, the step gets zeros and presence 0. Model input: a `16 × 134` array.
 
-N = 16 covers up to about 5 FPS over a 3-second window without throwing frames away; at 3 FPS it interpolates between about 9 real frames.
+N = 16 covers the longest case, about 12 frames at 4 FPS over a 3-second window, without throwing frames away. A quick sign may have only 3 real frames, and interpolation adds no information to them (plan R5). N is revisited after T09.
 
 ### 6.4 Where the code lives
 
@@ -123,7 +133,7 @@ Feature code is written once in Python (`ergaa-ml/features.py`) and ported to Ko
 
 Applied in this order (REC-04, REC-05, REC-10):
 
-1. **No hand:** if the dominant hand is present in fewer than 50% of the analysed frames → "no hand" message with framing guidance (RES-02, USE-06).
+1. **No hand:** if the dominant hand is present in fewer than 3 analysed frames → "no hand" message with framing guidance (RES-02, USE-06). The earlier rule, 50% of the window, would reject correct signs, because hands are down for much of the window. The value 3 is provisional until T09.
 2. **Too few frames:** if fewer than `⌈0.6 × r_min × T⌉` frames were analysed (`r_min` = 3 FPS) → "please sign again" (the phone was too slow for a reliable result; logged for PERF-02).
 3. **Other:** if the predicted class is the *other* class (§8) → decline.
 4. **Low confidence:** if the top probability is below the threshold θ → decline. θ is chosen on validation signers only and frozen in writing before the final run (ACC-03, TBD-1).
@@ -157,7 +167,7 @@ One MP4 (H.264) per take, recorded at the camera's native rate for the window T,
 
 ### 10.2 Tier 2 (landmarks; shareable within the rules in plan §5)
 
-One `.npz` per sample (and per sampling repeat during training preparation):
+One `.npz` per sample (and per sampling repeat during training preparation), stored as one zip per split and sign:
 
 | Array | Shape | Content |
 |---|---|---|
@@ -171,7 +181,7 @@ Dominant/non-dominant slots are assigned in the feature step, not stored, so the
 
 ### 10.3 Dataset manifest
 
-`manifest.csv`, one row per sample: `sample_id, source, signer_id, sign_id, take, session, split, n_frames, dominant_presence, quality_flag, npz_sha256`. Quality flags: `ok`, `few_frames`, `hand_missing`, `two_hands_expected_one_seen` (DAT-04: flagged samples are kept and reported, never silently dropped). The dataset version is the SHA-256 of the manifest (DAT-07).
+`manifest.csv`, one row per sample: `sample_id, source, signer_id, sign_id, take, session, split, rate_fps, n_frames, hand_frames, both_frames, quality_flag, npz_sha256`. Quality flags: `ok`, `few_frames`, `hand_missing` (no hand at all), `few_hand_frames` (fewer than 3), `two_hands_expected_one_seen` (DAT-04: flagged samples are kept and reported, never silently dropped). The dataset version is the SHA-256 of the manifest (DAT-07).
 
 ### 10.4 Folder layout
 
@@ -187,11 +197,12 @@ ergaa-data/                       (local; Drive mirror holds Tier 2 only)
 
 | Parameter | Current value | Fixed by | Recorded in |
 |---|---|---|---|
-| Analysed rate `r_a` | 3 FPS minimum; 5 FPS stretch | Spike (T07) | TBD-3, §3 |
-| Analysis resolution | 320×240 / 480×360 / 640×480 | Spike (T07) | §4.2 |
-| Landmarker confidences | 0.5 each | Spike (T07), dry run (T20) | §4.4 |
+| Analysed rate `r_a` | 4 FPS expected, 3 FPS minimum | Spike (T07), done | TBD-3, §3 |
+| Analysis resolution | 640×480 | Spike (T07), done | §4.2 |
+| Landmarker confidences | 0.5 each | Dry run (T20) | §4.4 |
+| Minimum frames with a hand | 3 | First PopSign training (T09) | §7 |
 | Capture window T | ~3 s (PopSign phase) | Vocabulary validation (T18) | TBD-10 |
-| Camera distance | — | Spike (T07) | SRS §2.4 |
+| Camera distance | 60 cm proposed | First pipeline-app session (T11) | SRS §2.4 |
 | Sequence length N | 16 | Revisit if `r_a` ≥ 6 FPS | §6.3 |
 | Decline threshold θ | — | Validation signers (T09, T38) | TBD-1 |
 
@@ -211,3 +222,4 @@ ergaa-data/                       (local; Drive mirror holds Tier 2 only)
 ## Revision history
 
 - **0.1 (December 16, 2026):** first design for the public-data phase. 3 FPS kept as the Must, 5 FPS proposed as the stretch target pending the spike.
+- **0.2 (December 27, 2026):** spike results applied (lite model, 640×480, about 4 FPS, 5 FPS stretch dropped, `minSdk 28`). From the first PopSign clips: equal scale for x and y, features on the active span, a "no hand" rule based on frame count, evaluation at both 3 and 4 FPS, 9:16 video fitted into the phone's image shape. §6 made exact while writing `features.py`: hand linking, 3D hand size, gaps in resampling.
