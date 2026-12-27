@@ -36,7 +36,7 @@ This document fixes how a sign goes from the camera to a result, and how trainin
 | Frames with one hand tracked (the palm detector keeps looking for the second) | 3.1 |
 
 - **One-handed signs run at about 3 FPS, two-handed at about 4.** Results are therefore reported at both 3 and 4 FPS; a single figure at 4 FPS would flatter one-handed signs.
-- **Quick signs lose some accuracy, but not much (plan R5).** On the first 15 PopSign signs, a clip has a median of 2–3 frames with a hand at 3 FPS, 3–5 at 4 FPS and 12–17 at 15 FPS. A first test model (MLP, 10 signs, 8 validation signers, mean of 3 runs) scored 74% at 3 FPS, 77% at 4 FPS and 80% at 15 FPS. T09 repeats this with the proper training code.
+- **Quick signs lose accuracy (plan R5).** On the first 15 PopSign signs, a clip has a median of 2–3 frames with a hand at 3 FPS, 3–5 at 4 FPS and 12–17 at 15 FPS. First training run (1D-CNN, 10 signs, 8 validation signers, no declining, mean of 3 runs): macro-F1 0.82 at 3 FPS, 0.86 at 4 FPS and 0.92 at 15 FPS. The phone's rate costs about 6–10 points, but the 0.80 target is still met.
 
 ## 4. On-device pipeline
 
@@ -134,7 +134,7 @@ Feature code is written once in Python (`ergaa-ml/features.py`) and ported to Ko
 
 Applied in this order (REC-04, REC-05, REC-10):
 
-1. **No hand:** if no hand was detected in any analysed frame → "no hand" message with framing guidance (RES-02, USE-06). Earlier drafts required a hand in 50% of the window, then in 3 frames. In the first test model, samples with 1–2 hand frames scored the same as the others at 3 FPS (74%), and the 3-frame rule would have rejected more than half of the vocabulary samples. Unsure results are left to rule 4.
+1. **No hand:** if no hand was detected in any analysed frame → "no hand" message with framing guidance (RES-02, USE-06). Earlier drafts required a hand in 50% of the window, then in 3 frames. In the first training run, samples with 1–2 hand frames were almost as accurate as the others (82% against 86% at 3 FPS, 86% against 87% at 4 FPS), and the 3-frame rule would have rejected more than half of the vocabulary samples at 3 FPS. Unsure results are left to rule 4.
 2. **Too few frames:** if fewer than `⌈0.6 × r_min × T⌉` frames were analysed (`r_min` = 3 FPS) → "please sign again" (the phone was too slow for a reliable result; logged for PERF-02).
 3. **Other:** if the predicted class is the *other* class (§8) → decline.
 4. **Low confidence:** if the top probability is below the threshold θ → decline. θ is chosen on validation signers only and frozen in writing before the final run (ACC-03, TBD-1).
@@ -147,6 +147,8 @@ Every decision is logged in evaluation mode with its reason, so coverage, accept
 - **Output classes:** the vocabulary signs plus one **other** class. Training examples for *other* come from negative samples: for PopSign, signs outside the chosen subset (plentiful and already recorded); for EthSL, the recorded negative samples (DAT-08). Some PopSign signs outside the subset are kept unseen to test rejection of truly unknown signs.
 - **Baseline:** an MLP on the flattened `16 × 134` input.
 - **Sequence model (if moving signs need it):** a small 1D convolutional network over the 16 time steps. Preferred over a GRU because it converts cleanly to LiteRT and runs fast on a 32-bit CPU.
+- **First result (validation signers):** the 1D-CNN beats the MLP at every rate (macro-F1 0.86 against 0.82 at 4 FPS) and exports to a 424 KB float32 file, so it is the current choice.
+- **Open problem, unknown signs:** with a 0.48 threshold, about 78% of samples of two signs never seen in training (`red`, `fish`) still get an answer. A higher threshold does not solve it: at 0.95, 25% are still accepted and coverage falls to 55%. The *other* class has only three signs so far and needs many more (plan R7).
 - **Export:** LiteRT `.tflite`, float32 first; dynamic-range int8 quantisation only if size or speed requires it and accuracy holds (proposal §3.4.3).
 - **Evaluation:** always by held-out signer (DAT-05, ACC-04); never split one signer's samples across train and test.
 
@@ -201,7 +203,7 @@ ergaa-data/                       (local; Drive mirror holds Tier 2 only)
 | Analysed rate `r_a` | 4 FPS expected, 3 FPS minimum | Spike (T07), done | TBD-3, §3 |
 | Analysis resolution | 640×480 | Spike (T07), done | §4.2 |
 | Landmarker confidences | 0.5 each | Dry run (T20) | §4.4 |
-| Minimum frames with a hand | 1 | First test model; confirm in T09 | §7 |
+| Minimum frames with a hand | 1 | First training run (T09), done | §7 |
 | Capture window T | ~3 s (PopSign phase) | Vocabulary validation (T18) | TBD-10 |
 | Camera distance | 60 cm proposed | First pipeline-app session (T11) | SRS §2.4 |
 | Sequence length N | 16 | Revisit if `r_a` ≥ 6 FPS | §6.3 |
