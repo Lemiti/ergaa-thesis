@@ -73,7 +73,7 @@ tap ─► countdown (3 s) ─► capture window T ─► result or decline
 | Task | MediaPipe Tasks `HandLandmarker`, model file `hand_landmarker_lite.task` (Google's palm detector with the lite landmark model; SHA-256 `7c1564ca…c4017`, built and checked by `scripts/fetch_model.sh`, the same file used in Python) **[spike]** |
 | Running mode | `VIDEO` (synchronous `detectForVideo` on the analysis thread, with increasing timestamps) |
 | Delegate | CPU |
-| `numHands` | 2 |
+| `numHands` | 1 if every sign of the installed model is one-handed (PopSign), otherwise 2. With 2 and one visible hand, MediaPipe searches for the missing hand in every frame: in the app this gave 2.0–2.7 FPS, against 4.0–4.7 FPS with 1. Training data was extracted with 2; only 2% of dense PopSign samples show both hands, and the effect is checked in the parity test (T12). **Open for EthSL:** one-handed signs in a vocabulary that also has two-handed ones will run at about 3 FPS or less |
 | `minHandDetectionConfidence` / `minHandPresenceConfidence` / `minTrackingConfidence` | 0.5 / 0.5 / 0.5 **[spike]** |
 
 For each analysed frame, the buffer stores: timestamp, and for each detected hand its 21 image landmarks `(x, y, z)`, its handedness label and score. World landmarks are not used.
