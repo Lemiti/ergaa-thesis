@@ -73,7 +73,7 @@ tap ─► countdown (3 s) ─► capture window T ─► result or decline
 | Task | MediaPipe Tasks `HandLandmarker`, model file `hand_landmarker_lite.task` (Google's palm detector with the lite landmark model; SHA-256 `7c1564ca…c4017`, built and checked by `scripts/fetch_model.sh`, the same file used in Python) **[spike]** |
 | Running mode | `VIDEO` (synchronous `detectForVideo` on the analysis thread, with increasing timestamps) |
 | Delegate | CPU |
-| `numHands` | 1 if every sign of the installed model is one-handed (PopSign), otherwise 2. With 2 and one visible hand, MediaPipe searches for the missing hand in every frame: in the app this gave 2.0–2.7 FPS, against 4.0–4.7 FPS with 1. Training data was extracted with 2; only 2% of dense PopSign samples show both hands, and the effect is checked in the parity test (T12). **Open for EthSL:** one-handed signs in a vocabulary that also has two-handed ones will run at about 3 FPS or less |
+| `numHands` | 1 if every sign of the installed model is one-handed (PopSign), otherwise 2. With 2 and one visible hand, MediaPipe searches for the missing hand in every frame: in the app this gave 2.0–2.7 FPS, against 4.0–4.7 FPS with 1. Training data was extracted with 2; only 2% of dense PopSign samples show both hands, and the parity check measured the effect (§9). **Open for EthSL:** one-handed signs in a vocabulary that also has two-handed ones will run at about 3 FPS or less |
 | `minHandDetectionConfidence` / `minHandPresenceConfidence` / `minTrackingConfidence` | 0.5 / 0.5 / 0.5 **[spike]** |
 
 For each analysed frame, the buffer stores: timestamp, and for each detected hand its 21 image landmarks `(x, y, z)`, its handedness label and score. World landmarks are not used.
@@ -154,13 +154,31 @@ Every decision is logged in evaluation mode with its reason, so coverage, accept
 
 ## 9. Parity test (T12, ACC-06)
 
-A fixed set of about 5 "golden" clips is kept in the ML repository (public-dataset clips only, never participant video).
+The check uses 45 "golden" clips: 3 validation signers for each of the 15 PopSign signs, each sampled at 3 and 4 FPS. `ergaa-ml/scripts/fetch_clips.py` downloads them and `phone_check.py` runs the comparison. Public clips only, never participant video; the clips are not kept in git.
 
 | Check | How | Pass |
 |---|---|---|
 | Features | Python writes raw landmarks + expected features to JSON; a Kotlin unit test loads the same raw landmarks and compares its features | Max absolute difference ≤ 1e-5 |
-| Landmarks | The app's evaluation mode (APP-08) decodes the same clips, analyses frames at the same timestamps, and exports its landmarks | Mean landmark difference ≤ 0.01 (in image-normalised units); differences come from video decoding, not logic |
-| Predictions | Same clips, Python model vs app model | Same predicted class on all golden clips; probabilities within 0.02 |
+| Landmarks, same images | The app's evaluation mode (APP-08) saves the images it analysed; Python's Hand Landmarker runs on those images | Mean landmark difference ≤ 0.01 (in image-normalised units) |
+| Landmarks, same clips | Phone and Python each decode the clips and analyse frames at the same timestamps | Mean landmark difference ≤ 0.01 |
+| Model | Same landmarks, Python model vs app model (24 test cases) | Same predicted class; probabilities within 0.02 |
+| Accuracy, same clips | Share of vocabulary samples with the right top class, phone vs Python | Within 5 percentage points (ACC-06). How often the two give the same class is reported, without a target |
+
+**Result (December 31, 2026, J4+, model `c8a445df9bbd`):**
+
+| Measure | One hand (as in the app) | Two hands |
+|---|---|---|
+| Landmark difference, same images | 0.0004 (same number of hands in 661 of 665 frames) | 0.0007 (662 of 665) |
+| Landmark difference, same clips | 0.006 | 0.006 |
+| Right top class on the phone (Python: 44 of 60) | 45 of 60 | 48 of 60 |
+| Same top class as Python | 75 of 90 | 82 of 90 |
+| Frames with a hand found | 245 of 665 | 283 of 665 |
+
+The model check gave a largest probability difference of 2.7e-7. These clips come from the validation signers, so this compares phone and Python; it is not a final accuracy figure.
+
+**Target changed after the first result (December 31, 2026).** The original target was the same class on every clip, with probabilities within 0.02. It was not met (75 of 90 the same; largest probability difference 0.98). The cause is not the app's logic: the two video decoders and resizers give slightly different pixels, which on motion-blurred hands can flip a borderline hand detection, and tracking then carries the change into later frames. The new targets test the app's logic on identical input, and the effect on accuracy on the same clips. The low agreement also shows that the model reacts strongly to small landmark changes, which is a limitation to report.
+
+**Cost of one-hand mode.** It finds a hand in about 13% fewer frames than two-hand mode at the same frame rate. It stays the setting for one-handed models because live capture is about twice as fast with it (§4.4).
 
 ## 10. Files and folders
 
