@@ -18,7 +18,7 @@ This plan covers what must be done from now until the defence, in what order, an
 | P2 | Ethics approval comes from the **department**. The recording-study and usability-study packages are **submitted together around the end of February**; review takes 1–2 days. | No participant is recorded before early March. January–February go into the full app on the public-data model, so March only swaps in EthSL data. |
 | P3 | SDS follows **IEEE 1016-2009**, tailored to the viewpoints that matter for this app. | One design document; traceable to SRS IDs. |
 | P4 | Model training and analysis may use **Google Colab or Kaggle**; for participant data, **only Tier 2 derived data** (§5). | Landmark extraction from participant video runs on a team laptop, never in the cloud. |
-| P5 | **Advisor guidance: build the full pipeline first on a free public dataset, then adapt it to EthSL once the pipeline works.** Public dataset: a ~30-sign subset of **PopSign ASL v1.0** (smartphone front-camera recordings, CC BY 4.0), pending the advisor's confirmation. **Start with 10 signs through the whole pipeline, then widen to 30.** Download and extraction run on Kaggle (the archives are about 4 GB per sign, too large for our laptops). | The pipeline must work end to end on the J4+ by **January 4**. EthSL vocabulary is validated in January; EthSL recording follows ethics approval in **March**; the EthSL model is a retrain of the same pipeline. |
+| P5 | **Advisor guidance: build the full pipeline first on a free public dataset, then adapt it to EthSL once the pipeline works.** Public dataset: a ~30-sign subset of **PopSign ASL v1.0** (smartphone front-camera recordings, CC BY 4.0), confirmed by the advisor in writing (December 2026), with EthSL planned for the second semester. **Start with 10 signs through the whole pipeline, then widen to 30.** Download and extraction run on Kaggle (the archives are about 4 GB per sign, too large for our laptops). | The pipeline must work end to end on the J4+ by **January 4**. EthSL vocabulary is validated in January; EthSL recording follows ethics approval in **March**; the EthSL model is a retrain of the same pipeline. |
 
 ## 2. Roles
 
@@ -79,7 +79,7 @@ Status values: `todo`, `doing`, `blocked`, `review`, `done`.
 | T11 | **Pipeline app on the J4+:** CameraX → capture window → Hand Landmarker (VIDEO mode) → model → result or decline; hidden evaluation mode that feeds stored clips through the same pipeline | L | S | T07, T10 | Jan 3 | Working build | REC, RES, APP-08 | todo |
 | T12 | **Parity check:** a few golden clips through the Python extractor + model and through the Android pipeline give the same features and predictions within tolerance | L | S | T08, T11 | Jan 4 | Parity test passing | ACC-06, REP-01 | todo |
 | T13 | App screens in the emulator: navigation, dictionary loader, phrase search, video player, limits-of-use notice, signer-facing messages that don't rely on reading | S | L | T04 | Jan 16 | Screens working with dummy data | APP, LKP, RES, USE-06 | todo |
-| T14 | Email the advisor the PopSign choice for confirmation (if not already confirmed in person) | L | S | T05 | Dec 28 | Confirmation | — | todo |
+| T14 | Email the advisor the PopSign choice for confirmation (if not already confirmed in person) | L | S | T05 | Dec 28 | Written confirmation received: proceed with PopSign, EthSL in the second semester | — | done |
 | T15 | Contact the proficient-signer validator; confirm time commitment (January validation, March videos) in writing | S | L | — | Dec 28 | Written confirmation | R3, VOC-02 | todo |
 | T16 | Build an interest list of possible signers (target 5–6 adults); explain the study is planned for March; keep contacts apart from all project files | S | L | — | Dec 31 | Interest list (restricted) | R2, A2, DAT-08 | todo |
 | T17 | EthSL vocabulary shortlist: ~40 candidates scored against VOC-06, using the AAU Dictionary of EthSL (`ethsld.aau.edu.et/dictionary`, about 3,100 terms) to find candidate signs and their Amharic terms. It is a reference only: the validator still confirms every entry (T18) | S | L | — | Jan 9 | Shortlist table | VOC-06, TBD-2 | todo |
@@ -214,7 +214,6 @@ The repositories stay the source of truth for code and documents; Drive holds da
 
 ## 9. Open questions
 
-- Advisor to confirm PopSign as the public dataset (T14).
 - The SRS needs a small revision (v0.3): the public-data phase and its licence/attribution, TBD-5 resolved (department approval), TBD-6 resolved (J4+: Android 9, 32-bit armeabi-v7a, 1.8 GB RAM), the March recording window, and comparing the from-scratch and fine-tuned EthSL models.
 - AAU dictionary videos: the site shows a copyright line and no reuse terms, so permission is needed (T50).
 
